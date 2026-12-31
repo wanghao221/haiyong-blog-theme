@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="keywords" content="{{keywords}}">
+<link rel="canonical" href="{{canonical}}">
+<link rel="alternate" type="application/rss+xml" href="/rss.xml">
+<meta property="og:title" content="{{title}}">
+<meta property="og:type" content="{{ogType}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{image}}">
+<link rel="icon" href="/assets/avatar.svg"><link rel="stylesheet" href="/style.css">
+<link rel="preload" as="image" href="/assets/haiyong.svg">
+<link rel="stylesheet" href="/custom.css"><link rel="stylesheet" href="/pages.css">
+<script defer src="/data.js"></script>
+<script defer src="/widgets.js"></script><script defer src="/app.js"></script><script defer src="/appearance.js"></script><script defer src="/actions.js"></script>
+{{extra}}
+</head>
+<body class="{{bodyClass}}">
+<div id="meter"></div>
+<header id="nav">
+<a href="/" class="glass logo"><img src="/assets/avatar.svg" alt="">{{author}}</a>
+<nav class="glass" id="menus" aria-label="主导航"></nav>
+<div class="glass utilities">
+<button data-act="search" title="搜索文章" class="search"><i data-i="Search"></i><span>搜索</span></button>
+<button data-act="sound" class="sound" title="播放海浪声" aria-label="播放海浪声"><i data-i="Music"></i></button>
+<button data-act="palette" aria-controls="colors" aria-expanded="false" aria-label="主题设置" title="主题设置"><i data-i="Palette"></i></button>
+<button data-act="mode" title="切换深浅色" aria-label="切换深浅色"><i data-i="Sun"></i></button>
+<button data-act="menu" aria-label="展开菜单" id="hamb"><i data-i="Menu"></i></button>
+</div>
+<section id="colors" class="glass" aria-label="主题设置" hidden></section>
+</header>
+<section id="top">
+<div id="snow" aria-hidden="true"></div>
+{{hero}}
+<svg class="waves" aria-hidden="true" viewBox="0 24 150 28" preserveAspectRatio="none"><defs><path id="wave" d="M-160 44c30 0 58-14 88-14s58 14 88 14 58-14 88-14 58 14 88 14v46h-352Z"/></defs><g><use href="#wave" x="48" y="0" opacity=".32"/><use href="#wave" x="48" y="3" opacity=".5"/><use href="#wave" x="48" y="6" opacity=".72"/><use href="#wave" x="48" y="9"/></g></svg>
+</section>
+{{main}}
+<footer id="footer">
+ <div class="stack">
+  <a href="/#info"><i data-i="Palette"></i>Haiyong Theme</a>
+  <a href="/archives/"><i data-i="BookOpen"></i>文章归档</a>
+  <a href="/tags/"><i data-i="Tags"></i>全部标签</a>
+ </div>
+ <div class="cosmos">
+  <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="portals"><a href="/"><i data-i="House"></i>博客</a><a href="/about/"><i data-i="User"></i>关于</a><a href="https://github.com/wanghao221/haiyong-blog-theme"><i data-i="Github"></i>主题源码</a></div>
+  <div class="uptime"><span class="orbit"><i data-i="Clock"></i></span><span id="uptime" role="timer"></span><span aria-hidden="true">✦</span></div>
+  <div class="visits" id="visits"></div>
+  <div class="stardiv" aria-hidden="true">✦</div>
+  <div class="copyright"><span>© <span id="year"></span> {{author}}</span><a href="/rss.xml"><i data-i="Rss"></i>RSS</a><a href="/sitemap.xml"><i data-i="LayoutGrid"></i>Sitemap</a></div>
+  <div class="credits"><a href="https://github.com/wanghao221/haiyong-blog-theme">Haiyong Theme</a>　·　设计参考 <a href="https://github.com/CuteLeaf/Firefly">Firefly</a> 与 <a href="https://seasir.top/">Hyde Blog</a></div>
+ </div>
+ <a class="foot-up" href="#top"><i data-i="ArrowUp"></i>返回顶部</a>
+</footer>
+<div id="side"><button data-act="bottom" title="前往页底"><span id="percent"></span></button><a href="#top" title="回到顶部" aria-label="回到顶部"><i data-i="ArrowUp"></i></a></div>
+<dialog id="pop" aria-labelledby="popTitle"><div class="line"><h2 id="popTitle"></h2><button aria-label="关闭" data-act="close"><i data-i="X"></i></button></div><div id="inside"></div></dialog>
+</body></html>

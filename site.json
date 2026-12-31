@@ -1,0 +1,48 @@
+{
+  "title": "Haiyong Blog",
+  "seoTitle": "海拥博客 - 技术笔记与生活随笔",
+  "siteName": "海拥博客",
+  "description": "海拥博客主题示例，分享前端开发笔记、设计心得与日常记录。",
+  "keywords": ["海拥博客", "前端开发", "个人博客"],
+  "url": "https://example.com",
+  "author": "海拥",
+  "bio": "写代码，做游戏，分享快乐。",
+  "since": "2021-08-08",
+  "notice": "欢迎来到海拥博客主题示例站。点击右上角的调色板，换张壁纸试试。",
+  "mottos": ["想多了都是问题，做多了都是答案。", "今天写下的笔记，留给明天的自己。"],
+  "pageSize": 4,
+  "trafficPath": "",
+  "commentsPath": "",
+  "minTagCount": 2,
+  "social": [
+    ["Github", "https://github.com/wanghao221/haiyong-blog-theme", "主题源码"],
+    ["BookOpen", "/archives/", "文章归档"],
+    ["Link2", "/links/", "收藏夹"],
+    ["Rss", "/rss.xml", "订阅"]
+  ],
+  "collections": [
+    {
+      "title": "开发工具",
+      "items": [
+        {
+          "name": "MDN Web Docs",
+          "url": "https://developer.mozilla.org/zh-CN/",
+          "cover": "/assets/ridge.svg"
+        },
+        { "name": "Node.js", "url": "https://nodejs.org/", "cover": "/assets/morning.svg" },
+        { "name": "Git", "url": "https://git-scm.com/", "cover": "/assets/sunset.svg" }
+      ]
+    },
+    {
+      "title": "项目",
+      "items": [
+        {
+          "name": "Haiyong Theme",
+          "url": "https://github.com/wanghao221/haiyong-blog-theme",
+          "cover": "/assets/haiyong.svg"
+        },
+        { "name": "Lucide", "url": "https://lucide.dev/", "cover": "/assets/night.svg" }
+      ]
+    }
+  ]
+}
