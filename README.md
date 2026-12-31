@@ -2,9 +2,11 @@
 
 用 Markdown 写作，生成可直接托管的静态博客。首页采用三栏布局，手机上自动切换为单栏。支持全文搜索、文章日历、标签归档、代码复制、深浅色与九张山湖壁纸。
 
-[在线博客（定制版）](https://blog.haiyong.site/) · [文章页预览](docs/article.png) · [手机预览](docs/mobile.png) · [MIT 许可证](LICENSE)
+[在线博客（定制版）](https://blog.haiyong.site/) · [默认主题预览](docs/home.png) · [文章页预览](docs/article.png) · [手机预览](docs/mobile.png) · [MIT 许可证](LICENSE)
 
-![示例站首页，包含山湖壁纸、文章卡片与侧栏](docs/home.png)
+[![海拥博客线上首页，展示定制壁纸、三栏布局和文章卡片](docs/haiyong-blog.jpg)](https://blog.haiyong.site/)
+
+上图为海拥博客正式站截图。开源版使用示例文章和原创山湖壁纸，截图中的定制图片不随主题分发。
 
 ## 本地运行
 
