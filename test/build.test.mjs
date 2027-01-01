@@ -61,3 +61,21 @@ test("interactive filtering uses the same escaped HTML as static cards", async (
   assert.ok(ui.filters().includes('data-act="tag:"'));
   assert.ok(!ui.cards([{ ...posts[0], title: "<script>" }]).includes("<script>"));
 });
+
+test("weather shortcuts and the default resolve to the local city catalog", () => {
+  const { weather } = JSON.parse(read("data.js").slice("window.hai=".length));
+  const { places } = JSON.parse(read("assets/weather-cities.json"));
+  const byId = new Map(places.map((row) => [row[0], row]));
+  assert.equal(byId.size, places.length);
+  assert.ok(places.length >= 3577);
+  assert.equal(new Set(places.map((row) => row[2].split(" · ")[0])).size, 34);
+  assert.equal(weather.shortcuts.length, 12);
+  for (const row of [weather.defaultPlace, ...weather.shortcuts]) assert.deepEqual(byId.get(row[0]), row);
+  assert.ok(weather.defaultPlace.slice(0, 2).includes(site.weatherCity || "合肥"));
+  assert.deepEqual(byId.get("101010300").slice(1, 5), ["朝阳", "北京市", "chaoyang", "cy"]);
+  for (const [id, name, region, py, abbr, , lat, lon] of places) {
+    assert.ok(id && name && region && py && abbr);
+    assert.ok(Number.isFinite(lat) && Math.abs(lat) <= 90);
+    assert.ok(Number.isFinite(lon) && Math.abs(lon) <= 180);
+  }
+});

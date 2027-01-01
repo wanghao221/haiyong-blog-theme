@@ -50,27 +50,9 @@ $("#left").innerHTML =
       "</div>",
     "tagbox",
   );
-const weatherCities = {
-  合肥: [31.82, 117.23],
-  上海: [31.23, 121.47],
-  杭州: [30.27, 120.16],
-  北京: [39.9, 116.4],
-  深圳: [22.54, 114.06],
-  广州: [23.13, 113.26],
-  成都: [30.57, 104.07],
-  南京: [32.06, 118.8],
-  武汉: [30.59, 114.31],
-  重庆: [29.56, 106.55],
-};
 const weatherPanel =
   '<div id="weather" role="region" aria-label="天气预报">' +
-  '<div class="line"><label>' +
-  I("MapPin", 16) +
-  '<select id="city" aria-label="城市">' +
-  Object.keys(weatherCities)
-    .map((t) => "<option>" + t + "</option>")
-    .join("") +
-  "</select></label>" +
+  '<div class="line"><button type="button" id="city" aria-haspopup="dialog"></button>' +
   '<button data-act="weather" title="刷新天气" aria-label="刷新天气">' +
   I("RefreshCw", 15) +
   "</button></div>" +

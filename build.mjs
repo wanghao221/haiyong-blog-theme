@@ -105,7 +105,14 @@ function write(path, data) {
   writeFileSync(file, data);
 }
 const { collections, ...settings } = site;
-write("data.js", "window.hai=" + JSON.stringify({ site: settings, posts, icons, meta }));
+// Only the shortcuts and configured default need to be present on first paint.
+const { places } = JSON.parse(read("theme/assets/weather-cities.json"));
+const lookup = (key) => places.find(([id, name]) => id === key || name === key);
+const defaultPlace = lookup(site.weatherCity || "合肥");
+assert(defaultPlace, "请检查 weatherCity 的地名或地区 ID");
+const shortcuts = ["合肥", "上海", "北京", "广州", "深圳", "杭州", "成都", "武汉", "南京", "重庆", "西安", "长沙"];
+const weather = { defaultPlace, shortcuts: shortcuts.map(lookup) };
+write("data.js", "window.hai=" + JSON.stringify({ site: settings, posts, icons, meta, weather }));
 write(
   "search.json",
   JSON.stringify(Object.fromEntries(entries.map(({ post, text }) => [post.url, text.toLowerCase()]))),

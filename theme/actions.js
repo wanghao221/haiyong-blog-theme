@@ -205,19 +205,206 @@ async function surf() {
 function initWeather() {
   const city = $("#city"),
     target = $("#forecast"),
-    refresh = $("#weather button");
-  const key = "hy-weather-city";
-  let request = 0,
+    refresh = $('#weather [data-act="weather"]');
+  const key = "hy-weather-manual";
+  const normalize = (s) => s.toLowerCase().replace(/[\s·'’.-]/g, "");
+  const unpack = ([id, name, region, py, abbr, alt, lat, lon, major]) => ({
+    id,
+    name,
+    region,
+    py,
+    abbr,
+    alt,
+    lat,
+    lon,
+    major,
+    area: normalize(region.replace(/[省市]/g, "")),
+  });
+  const known = hai.weather.shortcuts.map(unpack),
+    defaultPlace = unpack(hai.weather.defaultPlace);
+  const popular = known.map((p) => p.name);
+  let places,
+    loading,
+    manual = null,
+    current,
+    request = 0,
     lastAttempt = 0;
-  if (Object.hasOwn(weatherCities, site.weatherCity)) city.value = site.weatherCity;
-  let savedCity = false;
-  try {
-    const saved = localStorage.getItem(key);
-    if (Object.hasOwn(weatherCities, saved)) {
-      city.value = saved;
-      savedCity = true;
+  async function catalog() {
+    if (places) return places;
+    if (!loading)
+      loading = fetch("/assets/weather-cities.json?v=202506200", { signal: AbortSignal.timeout(9000) })
+        .then((r) => {
+          if (!r.ok) throw Error();
+          return r.json();
+        })
+        .then(({ places: rows }) => (places = rows.map(unpack)))
+        .finally(() => {
+          loading = null;
+        });
+    return loading;
+  }
+  function label(name, description) {
+    city.innerHTML = I("MapPin", 16) + "<span>" + esc(name) + "</span>" + I("ChevronDown", 15);
+    city.value = name;
+    city.title = description;
+    city.setAttribute("aria-label", "切换城市，" + description);
+  }
+  function valid(p) {
+    return (
+      p &&
+      typeof p.name === "string" &&
+      p.name.length > 0 &&
+      p.name.length <= 40 &&
+      Number.isFinite(p.lat) &&
+      Math.abs(p.lat) <= 90 &&
+      Number.isFinite(p.lon) &&
+      Math.abs(p.lon) <= 180
+    );
+  }
+  function select(place) {
+    manual = place;
+    try {
+      if (place)
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            id: place.id,
+            name: place.name,
+            lat: place.lat,
+            lon: place.lon,
+            region: place.region,
+          }),
+        );
+      else localStorage.removeItem(key);
+      localStorage.removeItem("hy-weather-city");
+    } catch {}
+    picker.close();
+    update();
+  }
+  const picker = document.createElement("dialog");
+  picker.id = "city-picker";
+  picker.setAttribute("aria-labelledby", "city-title");
+  picker.innerHTML =
+    '<div class="line"><strong id="city-title">选择城市</strong><button type="button" aria-label="关闭城市选择">' +
+    I("X") +
+    "</button></div>" +
+    '<div class="city-search">' +
+    I("Search", 17) +
+    '<input type="search" aria-label="搜索城市或区县" placeholder="输入城市、区县、拼音或首字母" autocomplete="off" autofocus></div>' +
+    '<div class="city-tools"><button type="button" class="city-auto">' +
+    I("MapPin", 16) +
+    "自动定位</button>" +
+    '<select aria-label="按省份筛选"><option value="">全部地区</option></select></div>' +
+    '<div class="city-caption" role="status"></div><div class="city-list"></div>';
+  document.body.append(picker);
+  const input = picker.querySelector("input"),
+    province = picker.querySelector("select"),
+    list = picker.querySelector(".city-list");
+  const caption = picker.querySelector(".city-caption"),
+    auto = picker.querySelector(".city-auto");
+  picker.querySelector("button").onclick = () => picker.close();
+  picker.onclick = (e) => {
+    if (e.target === picker) picker.close();
+  };
+  if (!site.geoPath) auto.lastChild.textContent = "恢复默认";
+  auto.onclick = () => select(null);
+  function render() {
+    const q = normalize(input.value),
+      filter = province.value;
+    const hot = !q && !filter,
+      all = places || known;
+    let choices;
+    if (hot) choices = known;
+    else {
+      const term = q.replace(/[省市区县]$/, "") || q;
+      function score(p) {
+        if (p.name === q || p.name === term || p.py === q || p.alt === q) return 0;
+        if (p.abbr === q) return 1;
+        if (p.name.startsWith(term) || p.py?.startsWith(q) || p.abbr?.startsWith(q) || p.alt?.startsWith(q))
+          return 2;
+        const path = q.replace(/[省市]/g, "");
+        if (
+          p.name.includes(term) ||
+          p.py.includes(q) ||
+          p.area.includes(term) ||
+          (path && (p.area + p.name).includes(path))
+        )
+          return 3;
+        return 4;
+      }
+      choices = all.filter((p) => !filter || p.region.startsWith(filter));
+      if (q)
+        choices = choices
+          .map((p) => [p, score(p)])
+          .filter(([, s]) => s < 4)
+          .sort(
+            (a, b) =>
+              a[1] - b[1] || Number(popular.includes(b[0].name)) - Number(popular.includes(a[0].name)),
+          )
+          .map(([p]) => p);
     }
-  } catch {}
+    caption.textContent = hot
+      ? "常用城市"
+      : choices.length
+        ? "匹配地区 · " + choices.length
+        : "未找到匹配地区，请换个关键词";
+    if (!places) caption.textContent = loading ? "正在加载城市列表…" : "暂时仅显示常用城市，重新打开可重试";
+    list.classList.toggle("hot", hot);
+    list.replaceChildren();
+    for (const p of choices) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute(
+        "aria-pressed",
+        String(current?.id === p.id || (!current?.region && current?.name === p.name && (hot || p.major))),
+      );
+      b.textContent = p.name;
+      if (!hot && p.region) {
+        const sub = document.createElement("small");
+        sub.textContent = p.region;
+        b.append(sub);
+      }
+      b.onclick = () => select(p);
+      list.append(b);
+    }
+    list.scrollTop = 0;
+  }
+  picker.onkeydown = (e) => {
+    if (e.key === "Escape" && !e.isComposing) {
+      e.preventDefault();
+      picker.close();
+    }
+  };
+  input.oninput = province.onchange = render;
+  input.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter" && input.value.trim()) {
+      e.preventDefault();
+      list.firstElementChild?.click();
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      list.firstElementChild?.focus();
+    }
+  };
+  city.onclick = async () => {
+    input.value = province.value = "";
+    auto.setAttribute("aria-pressed", String(!manual));
+    if (!picker.open) picker.showModal();
+    input.focus();
+    const ready = catalog();
+    render();
+    try {
+      const all = await ready;
+      if (province.options.length === 1) {
+        const regions = [...new Set(all.map((p) => p.region.split(" · ")[0]))].sort((a, b) =>
+          a.localeCompare(b, "zh-CN"),
+        );
+        for (const region of regions) province.add(new Option(region, region));
+      }
+    } catch {}
+    if (picker.open) render();
+  };
   const conditions = (code) =>
     code === 0
       ? ["Sun", "晴"]
@@ -275,12 +462,8 @@ function initWeather() {
       esc(String(r.time).slice(11, 16)) +
       ' 更新</span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></div>';
   }
-  async function forecast(force = false) {
-    const id = ++request,
-      place = city.value,
-      [lat, lon] = weatherCities[place],
-      cacheKey = "hy-weather:" + place;
-    lastAttempt = Date.now();
+  async function forecast({ id: uid, name, lat, lon }, id, force) {
+    const cacheKey = "hy-weather:" + (uid || name + ":" + lat + "," + lon);
     let cached;
     try {
       cached = JSON.parse(localStorage.getItem(cacheKey));
@@ -324,31 +507,66 @@ function initWeather() {
       if (id === request) refresh.disabled = false;
     }
   }
-  city.onchange = () => {
-    try {
-      localStorage.setItem(key, city.value);
-    } catch {}
-    forecast();
-  };
-  refresh.onclick = () => forecast(true);
+
+  async function locate() {
+    const response = await fetch(site.geoPath, {
+      redirect: "error",
+      signal: AbortSignal.timeout(4500),
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const g = await response.json();
+    if (g?.ok === false || typeof g?.city !== "string") return null;
+    const name = g.city.trim();
+    const result = { name, lat: g.lat, lon: g.lon };
+    if (valid(result)) return result;
+    const matches = (p) => p.name === name || p.name === name.replace(/市$/, "");
+    return known.find(matches) || (await catalog()).find(matches);
+  }
+  async function update(force = false) {
+    const id = ++request;
+    lastAttempt = Date.now();
+    let place = manual;
+    if (!place && site.geoPath) {
+      refresh.disabled = true;
+      if (!current || current.region) {
+        label("自动定位", "自动定位");
+        target.textContent = "正在定位并获取天气…";
+      }
+      try {
+        place = await locate();
+      } catch {}
+      if (id !== request) return;
+    }
+    current = place || defaultPlace;
+    const source = manual
+      ? manual.region || "手动选择"
+      : place
+        ? "自动定位"
+        : site.geoPath
+          ? "定位失败，默认显示"
+          : "默认城市";
+    label(current.name, source + " · " + current.name);
+    if (picker.open) render();
+    return forecast(current, id, force);
+  }
+  refresh.onclick = () => update(true);
   const check = () => {
-    if (lastAttempt && !document.hidden && Date.now() - lastAttempt >= 900000) forecast();
+    if (lastAttempt && !document.hidden && Date.now() - lastAttempt >= 900000) update();
   };
   document.addEventListener("visibilitychange", check);
   setInterval(check, 60000);
-  if (site.autoWeather) {
-    if (savedCity || !site.geoPath) forecast();
-    else
-      fetch(site.geoPath, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(2500) })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!request && Object.hasOwn(weatherCities, data?.city)) city.value = data.city;
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (!request) forecast();
-        });
-  } else refresh.title = refresh.ariaLabel = "查询天气";
+  try {
+    const raw = localStorage.getItem(key) || localStorage.getItem("hy-weather-city");
+    if (raw) {
+      const saved = known.find((p) => p.name === raw) || JSON.parse(raw);
+      if (valid(saved) && typeof saved.id === "string") manual = saved;
+    }
+  } catch {}
+  current = manual || defaultPlace;
+  label(current.name, [current.region, current.name].filter(Boolean).join(" · "));
+  if (site.autoWeather) update();
+  else refresh.title = refresh.ariaLabel = "查询天气";
 }
 if (!$("#right").hidden) initWeather();
 const closeMenus = () => {
