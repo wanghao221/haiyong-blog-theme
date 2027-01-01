@@ -1,48 +1,94 @@
 (() => {
   const rail = $("#rail"),
     body = $(".prose");
-  document.querySelector(".reading").classList.toggle("has-toc", !!body?.querySelector("h2,h3"));
-  const headings = $$(".prose :is(h1,h2,h3)").filter((h) => h.textContent.trim());
+  const inlineContents = rail.parentElement.id === "center";
+  if (inlineContents) {
+    // 天气、评论和折叠面板都会改变侧栏高度。
+    const sizes = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.target.offsetHeight;
+        entry.target.style.setProperty("--sidebar-height", height + "px");
+      }
+    });
+    for (const side of $$(".with-sidebars > aside")) sizes.observe(side);
+  }
+  const headings = $$(".prose :is(h1,h2,h3)").filter((h) => h.textContent.trim() && h.id);
+  const quickLinks = inlineContents && !headings.length;
+  if (quickLinks) headings.push($("#center"), $("#footer"));
+  document.querySelector(".reading").classList.toggle("has-toc", headings.length > 0);
   if ($(".sponsor-layout") || document.body.classList.contains("directory-page")) {
     rail.hidden = true;
   } else if (headings.length) {
     const desktop = matchMedia("(min-width:931px)");
     const toc = document.createElement("details");
     toc.className = "panel toc";
-    toc.open = desktop.matches;
-    desktop.addEventListener("change", () => {
+    if (!inlineContents) {
       toc.open = desktop.matches;
-    });
+      desktop.addEventListener("change", () => {
+        toc.open = desktop.matches;
+      });
+    }
     toc.innerHTML =
       "<summary>文章目录</summary><div>" +
       headings
-        .map(
-          (h) =>
+        .map((h) => {
+          const title = quickLinks ? (h.id === "center" ? "正文" : "页脚") : h.textContent.trim();
+          return (
             '<a class="level-' +
             h.tagName +
             '" href="#' +
             encodeURIComponent(h.id) +
             '">' +
-            esc(h.textContent.trim()) +
-            "</a>",
-        )
+            esc(title) +
+            "</a>"
+          );
+        })
         .join("") +
       "</div>";
     rail.append(toc);
     const list = toc.querySelectorAll("a");
-    const visible = new Map();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const item of entries) visible.set(item.target, item.isIntersecting);
-        const active = headings.findIndex((h) => visible.get(h));
-        if (active < 0) return;
-        list.forEach((a, i) => a.classList.toggle("reading-now", i === active));
-        if (toc.open && innerWidth > 930) toc.lastElementChild.scrollTop = list[active].offsetTop - 75;
-      },
-      { rootMargin: "-80px 0px -30%" },
-    );
-    headings.forEach((h) => observer.observe(h));
-  } else if (!$("#friend-page")) {
+    if (inlineContents) {
+      const label = document.createElement("span");
+      label.className = "toc-section";
+      toc.querySelector("summary").append(label);
+      toc.addEventListener("click", (e) => {
+        if (e.target.closest("a")) toc.open = false;
+      });
+      toc.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") toc.open = false;
+      });
+      document.addEventListener("click", (e) => {
+        if (toc.open && !toc.contains(e.target)) toc.open = false;
+      });
+      let active = -1;
+      function syncSection() {
+        const current = headings.findLastIndex((h) => h.getBoundingClientRect().top <= 180);
+        if (current === active) return;
+        list[active]?.classList.remove("reading-now");
+        list[current]?.classList.add("reading-now");
+        label.textContent = list[current]?.textContent || "";
+        active = current;
+      }
+      toc.addEventListener("toggle", () => {
+        if (toc.open) toc.lastElementChild.scrollTop = (list[active]?.offsetTop || 0) - 48;
+      });
+      window.addEventListener("scroll", syncSection, { passive: true });
+      new ResizeObserver(syncSection).observe(rail.parentElement);
+    } else {
+      const visible = new Map();
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const item of entries) visible.set(item.target, item.isIntersecting);
+          const active = headings.findIndex((h) => visible.get(h));
+          if (active < 0) return;
+          list.forEach((a, i) => a.classList.toggle("reading-now", i === active));
+          if (toc.open && innerWidth > 930) toc.lastElementChild.scrollTop = list[active].offsetTop - 75;
+        },
+        { rootMargin: "-80px 0px -30%" },
+      );
+      headings.forEach((h) => observer.observe(h));
+    }
+  } else if (!inlineContents && !$("#friend-page")) {
     rail.append($(".profile"), $("#news"), $("#audio"));
   }
   for (const pre of $$(".prose pre")) {

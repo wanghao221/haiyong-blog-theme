@@ -1150,33 +1150,88 @@ input[type="range"] {
 #comments strong {
   overflow-wrap: anywhere;
 }
-#weather svg {
+#weather {
+  margin: 0 17px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--stroke);
+  font-size: 14px;
+  color: var(--text);
+}
+#weather label,
+.forecast {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#weather svg,
+#weather button,
+#weather a {
   color: var(--main);
 }
 #weather select {
-  margin-left: 4px;
-  padding: 4px;
-  color: var(--ink);
   background: var(--panel);
+  color: var(--ink);
+  font-weight: 800;
+  padding: 3px 0;
 }
-#forecast:not(:empty) {
-  margin-top: 16px;
-  font-size: 14px;
+#weather button {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
 }
-#forecast a {
-  font-size: 12px;
-  display: block;
-  text-align: right;
-  color: var(--main);
-  margin-top: 9px;
+#weather button:hover {
+  background: var(--chip);
+}
+#weather button:disabled {
+  opacity: 0.5;
+}
+#forecast {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 13px;
 }
 .forecast {
-  text-align: center;
-  font-size: 24px;
-  margin: 12px auto;
+  justify-content: center;
+  gap: 9px;
+  margin: 0 0 10px;
+  font-size: 14px;
 }
-.forecast svg {
-  margin-right: 16px;
+.forecast strong {
+  font-size: 26px;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.weather-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 9px 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+.weather-days b {
+  display: block;
+  color: var(--ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.weather-days > div + div {
+  border-left: 1px solid var(--stroke);
+}
+.weather-source {
+  color: var(--dim);
+  font-size: 11px;
+  margin-top: 9px;
+}
+.weather-source a:hover,
+#info .fact a:hover,
+.credits a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 #side {
   position: fixed;
@@ -1655,7 +1710,7 @@ nav > a .House,
   bottom: 1px;
   right: 1px;
 }
-/* Article calendar */
+/* Activity calendar */
 #post-calendar {
   padding: 15px 14px 13px;
 }
@@ -1711,14 +1766,19 @@ nav > a .House,
   color: var(--ink);
   font-weight: 800;
 }
-.month-days button:after {
-  content: "";
+.day-dots {
   position: absolute;
-  bottom: 3px;
+  inset: auto 0 4px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  color: var(--main);
+}
+.day-dots i {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--main);
+  background: currentColor;
 }
 .month-days button[aria-pressed="true"] {
   color: var(--main);
@@ -1763,11 +1823,20 @@ nav > a .House,
 .month-posts a {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 7px;
+  gap: 6px;
+  padding: 0 4px;
   line-height: 30px;
   font-size: 13px;
   border-radius: 6px;
+}
+.month-posts b {
+  font-size: 11px;
+  min-width: 32px;
+  text-align: center;
+  line-height: 19px;
+  border-radius: 5px;
+  color: var(--main);
+  background: var(--soft);
 }
 .month-posts a:hover {
   background: var(--soft);
@@ -1788,6 +1857,62 @@ nav > a .House,
   line-height: 30px;
 }
 
+.activities a {
+  display: block;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.activities a:hover,
+.activities a:focus-visible {
+  background: var(--soft);
+  color: var(--main);
+}
+#news .activities a,
+#inside .activities a {
+  padding: 10px 7px;
+}
+.activities .when span {
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  border-radius: 6px;
+}
+:is(.activities, .month-posts) .activity-game {
+  color: light-dark(#16705e, #76dfc6);
+  background: color-mix(in srgb, #2abb98 13%, var(--panel));
+}
+:is(.activities, .month-posts) .activity-3d {
+  color: light-dark(#7848ad, #d5adff);
+  background: color-mix(in srgb, #ab72ea 14%, var(--panel));
+}
+.day-dots .activity-game {
+  color: light-dark(#189779, #76dfc6);
+}
+.day-dots .activity-3d {
+  color: light-dark(#9455db, #d5adff);
+}
+#inside .activities p {
+  margin-top: 4px;
+}
+#inside .activities a + a {
+  border-top: 1px dashed var(--stroke);
+}
 #comments img.portrait + .portrait-initial {
   display: none;
+}
+.pending-clock {
+  height: 188px;
+  background:
+    linear-gradient(var(--soft) 0 0) 20px 20px/53% 18px no-repeat,
+    linear-gradient(var(--soft) 0 0) 20px 53px/70% 33px no-repeat,
+    linear-gradient(var(--soft) 0 0) center 112px/88% 56px no-repeat,
+    var(--panel);
+}
+.panel .cover {
+  background: linear-gradient(145deg, var(--soft), var(--chip));
+}
+
+#comments img.portrait {
+  width: 32px;
+  height: 32px;
 }

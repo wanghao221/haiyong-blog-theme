@@ -202,57 +202,155 @@ async function surf() {
     b.innerHTML = I(running ? "Pause" : b.closest("header") ? "Music" : "Play");
   });
 }
-async function forecast() {
-  const [lat, lon] = [
-    [31.82, 117.23],
-    [31.23, 121.47],
-    [30.27, 120.16],
-    [39.9, 116.4],
-    [22.54, 114.06],
-    [23.13, 113.26],
-    [30.57, 104.07],
-    [32.06, 118.8],
-    [30.59, 114.31],
-    [29.56, 106.55],
-  ][$("#city").selectedIndex];
-  const target = $("#forecast");
-  const token = (target.dataset.token = String(lat));
-  target.innerHTML = "查询中…";
+function initWeather() {
+  const city = $("#city"),
+    target = $("#forecast"),
+    refresh = $("#weather button");
+  const key = "hy-weather-city";
+  let request = 0,
+    lastAttempt = 0;
+  if (Object.hasOwn(weatherCities, site.weatherCity)) city.value = site.weatherCity;
+  let savedCity = false;
   try {
-    const res = await fetch(
-      "https://api.open-meteo.com/v1/forecast?latitude=" +
-        lat +
-        "&longitude=" +
-        lon +
-        "&current=temperature_2m,weather_code&timezone=Asia%2FShanghai&daily=temperature_2m_max,temperature_2m_min&forecast_days=3",
-      { signal: AbortSignal.timeout(7000) },
+    const saved = localStorage.getItem(key);
+    if (Object.hasOwn(weatherCities, saved)) {
+      city.value = saved;
+      savedCity = true;
+    }
+  } catch {}
+  const conditions = (code) =>
+    code === 0
+      ? ["Sun", "晴"]
+      : code < 3
+        ? ["CloudSun", "多云"]
+        : code === 3
+          ? ["Cloud", "阴"]
+          : code < 50
+            ? ["Cloud", "雾"]
+            : code >= 95
+              ? ["CloudRain", "雷雨"]
+              : code >= 85 || (code >= 71 && code <= 77)
+                ? ["CloudSnow", "雪"]
+                : ["CloudRain", "雨"];
+  const today = () => new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+  function usable(data) {
+    const t = data?.daily,
+      r = data?.current;
+    return (
+      t?.time?.[0] === today() &&
+      Number.isFinite(r?.temperature_2m) &&
+      Number.isInteger(r.weather_code) &&
+      [0, 1, 2].every(
+        (i) => Number.isFinite(t.temperature_2m_min?.[i]) && Number.isFinite(t.temperature_2m_max?.[i]),
+      )
     );
-    const { current: r, daily: t } = await res.json();
-    if (token !== target.dataset.token) return;
-    const w = r.weather_code;
+  }
+  function show(data, stale = false) {
+    const { current: r, daily: t } = data;
+    const [icon, label] = conditions(r.weather_code);
     target.innerHTML =
       '<div class="forecast">' +
-      I(w === 0 ? "Sun" : w <= 48 ? "CloudSun" : w >= 71 && w <= 77 ? "CloudSnow" : "CloudRain", 32) +
+      I(icon, 28) +
+      "<strong>" +
       Math.round(r.temperature_2m) +
-      "°C</div>" +
+      "°C</strong><span>" +
+      label +
+      "</span></div>" +
+      '<div class="weather-days">' +
       ["今天", "明天", "后天"]
         .map(
-          (s, i) =>
-            '<div class="line">' +
-            s +
-            "<span>" +
+          (name, i) =>
+            "<div>" +
+            name +
+            "<b>" +
             Math.round(t.temperature_2m_min[i]) +
-            "° ～ " +
+            "° ~ " +
             Math.round(t.temperature_2m_max[i]) +
-            "°</span></div>",
+            "°</b></div>",
         )
         .join("") +
-      '<a href="https://open-meteo.com/">Open-Meteo</a>';
-  } catch {
-    if (token === target.dataset.token) target.innerHTML = "天气暂时不可用，请稍后重试";
+      "</div>" +
+      '<div class="line weather-source"><span>' +
+      (stale ? "上次预报 · " : "") +
+      esc(String(r.time).slice(11, 16)) +
+      ' 更新</span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></div>';
   }
+  async function forecast(force = false) {
+    const id = ++request,
+      place = city.value,
+      [lat, lon] = weatherCities[place],
+      cacheKey = "hy-weather:" + place;
+    lastAttempt = Date.now();
+    let cached;
+    try {
+      cached = JSON.parse(localStorage.getItem(cacheKey));
+    } catch {}
+    const age = lastAttempt - cached?.time;
+    const fallback = usable(cached?.data) && age >= 0 && age < 7200000;
+    refresh.disabled = false;
+    if (fallback) {
+      show(cached.data, age >= 900000);
+      if (!force && age < 900000) return;
+    } else target.textContent = "正在获取天气…";
+    refresh.disabled = true;
+    try {
+      const query = new URLSearchParams({
+        latitude: lat,
+        longitude: lon,
+        current: "temperature_2m,weather_code",
+        timezone: "Asia/Shanghai",
+        daily: "temperature_2m_max,temperature_2m_min",
+        forecast_days: 3,
+      });
+      const res = await fetch("https://api.open-meteo.com/v1/forecast?" + query, {
+        signal: AbortSignal.timeout(9000),
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+      });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (!usable(data)) throw Error();
+      if (id !== request) return;
+      show(data);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), data }));
+      } catch {}
+    } catch {
+      if (id !== request) return;
+      if (fallback) show(cached.data, true);
+      else target.textContent = "暂时获取不到天气，请点击刷新";
+    } finally {
+      if (id === request) refresh.disabled = false;
+    }
+  }
+  city.onchange = () => {
+    try {
+      localStorage.setItem(key, city.value);
+    } catch {}
+    forecast();
+  };
+  refresh.onclick = () => forecast(true);
+  const check = () => {
+    if (lastAttempt && !document.hidden && Date.now() - lastAttempt >= 900000) forecast();
+  };
+  document.addEventListener("visibilitychange", check);
+  setInterval(check, 60000);
+  if (site.autoWeather) {
+    if (savedCity || !site.geoPath) forecast();
+    else
+      fetch(site.geoPath, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(2500) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!request && Object.hasOwn(weatherCities, data?.city)) city.value = data.city;
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!request) forecast();
+        });
+  } else refresh.title = refresh.ariaLabel = "查询天气";
 }
-$("#city").onchange = forecast;
+if (!$("#right").hidden) initWeather();
 const closeMenus = () => {
   $$(".menu").forEach((m) => {
     m.classList.remove("open");
@@ -282,7 +380,12 @@ document.addEventListener("click", (e) => {
   if (a === "dismiss") $("#notice").hidden = true;
   if (a === "bottom") window.scrollTo(0, document.body.scrollHeight);
   if (a === "sound") surf();
-  if (a === "weather") forecast();
+  if (a === "activity") {
+    $("#popTitle").textContent = "最新动态";
+    inside.innerHTML = '<div class="activities">' + activityHTML(60) + "</div>";
+    modal.showModal();
+    inside.scrollTop = 0;
+  }
   if (a === "random") location.href = host + posts[Math.floor(Math.random() * posts.length)].url;
   if (["search", "archive", "tags"].includes(a)) panel(a);
   if (a.startsWith("tag:")) {

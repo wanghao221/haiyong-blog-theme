@@ -13,9 +13,9 @@
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="{{image}}">
 <link rel="icon" href="/assets/avatar.svg"><link rel="stylesheet" href="/style.css">
-<link rel="preload" as="image" href="/assets/haiyong.svg">
+<link rel="preload" as="image" fetchpriority="high" href="/assets/haiyong.svg">
 <link rel="stylesheet" href="/custom.css"><link rel="stylesheet" href="/pages.css">
-<script defer src="/data.js"></script>
+<script defer src="/data.js"></script><script defer src="/render.js"></script>
 <script defer src="/widgets.js"></script><script defer src="/app.js"></script><script defer src="/appearance.js"></script><script defer src="/actions.js"></script>
 {{extra}}
 </head>
@@ -23,7 +23,7 @@
 <div id="meter"></div>
 <header id="nav">
 <a href="/" class="glass logo"><img src="/assets/avatar.svg" alt="">{{author}}</a>
-<nav class="glass" id="menus" aria-label="主导航"></nav>
+<nav class="glass" id="menus" aria-label="主导航">{{navigation}}</nav>
 <div class="glass utilities">
 <button data-act="search" title="搜索文章" class="search"><i data-i="Search"></i><span>搜索</span></button>
 <button data-act="sound" class="sound" title="播放海浪声" aria-label="播放海浪声"><i data-i="Music"></i></button>
@@ -40,19 +40,14 @@
 </section>
 {{main}}
 <footer id="footer">
- <div class="stack">
-  <a href="/#info"><i data-i="Palette"></i>Haiyong Theme</a>
-  <a href="/archives/"><i data-i="BookOpen"></i>文章归档</a>
-  <a href="/tags/"><i data-i="Tags"></i>全部标签</a>
- </div>
  <div class="cosmos">
-  <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <div class="portals"><a href="/"><i data-i="House"></i>博客</a><a href="/about/"><i data-i="User"></i>关于</a><a href="https://github.com/wanghao221/haiyong-blog-theme"><i data-i="Github"></i>主题源码</a></div>
-  <div class="uptime"><span class="orbit"><i data-i="Clock"></i></span><span id="uptime" role="timer"></span><span aria-hidden="true">✦</span></div>
+  <nav class="footer-sites" aria-label="页脚站点">{{footerLinks}}</nav>
+  <div class="uptime"><span class="orbit"><i data-i="Clock"></i></span><span id="uptime" role="timer"></span></div>
   <div class="visits" id="visits"></div>
-  <div class="stardiv" aria-hidden="true">✦</div>
-  <div class="copyright"><span>© <span id="year"></span> {{author}}</span><a href="/rss.xml"><i data-i="Rss"></i>RSS</a><a href="/sitemap.xml"><i data-i="LayoutGrid"></i>Sitemap</a></div>
+  <div class="stack"><a href="/#info"><i data-i="Palette"></i>Haiyong Theme</a><a href="/archives/"><i data-i="BookOpen"></i>文章归档</a><a href="/tags/"><i data-i="Tags"></i>全部标签</a></div>
   <div class="credits"><a href="https://github.com/wanghao221/haiyong-blog-theme">Haiyong Theme</a>　·　设计参考 <a href="https://github.com/CuteLeaf/Firefly">Firefly</a> 与 <a href="https://seasir.top/">Hyde Blog</a></div>
+  <div class="copyright"><span>© <span id="year"></span> {{author}}</span></div>
+  <div class="feeds"><a href="/rss.xml"><i data-i="Rss"></i>RSS</a><a href="/sitemap.xml"><i data-i="LayoutGrid"></i>Sitemap</a></div>
  </div>
  <a class="foot-up" href="#top"><i data-i="ArrowUp"></i>返回顶部</a>
 </footer>

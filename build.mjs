@@ -1,3 +1,4 @@
+import "./theme/render.js";
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import MarkdownIt from "markdown-it";
@@ -31,11 +32,17 @@ assert(
 for (const [icon, url] of site.social)
   assert(Object.hasOwn(icons, icon) && validUrl(url), "请检查社交图标和链接");
 assert(Array.isArray(site.collections) && site.collections.length, "请至少配置一个收藏分类");
-for (const path of [site.trafficPath, site.commentsPath])
+for (const path of [site.trafficPath, site.commentsPath, site.activityPath, site.geoPath])
   if (path) assert(path.startsWith("/") && validUrl(path), "可选数据源需为同站路径");
 for (const group of site.collections)
   for (const item of group.items) assert(validUrl(item.url) && validUrl(item.cover), "请检查收藏链接和封面");
 
+const footerLinks = site.footerLinks ?? [
+  ["首页", "/"],
+  ["归档", "/archives/"],
+  ["关于", "/about/"],
+];
+for (const [label, url] of footerLinks) assert(typeof label === "string" && validUrl(url), "请检查页脚链接");
 function render(markdown) {
   const tokens = md.parse(markdown, {});
   let index = 0;
@@ -123,17 +130,15 @@ function page(url, title, body = "", type = "") {
         ? site.description
         : pageTitle + "，收录" + slice.map((p) => p.title).join("、")
       : brand + "的" + title + "。" + site.description);
-  const staticCards = slice
-    .map(
-      (p) =>
-        `<article class="panel post"><a href="${p.url}"><div class="copy"><h2>${escape(p.title)}</h2><p>${escape(p.summary)}</p></div></a></article>`,
-    )
-    .join("");
+  const ui = globalThis.haiRender({ site, icons, posts, meta }, url !== "/");
+  const staticCards = ui.cards(slice);
   const pagination = Array.from(
     { length: Math.ceil(posts.length / site.pageSize) },
     (_, i) => `<a href="${i ? "/page/" + (i + 1) + "/" : "/"}">${i + 1}</a>`,
   ).join(" ");
   const parts = {
+    navigation: ui.navigation(),
+    footerLinks: footerLinks.map(([text, url]) => ui.link(url, escape(text))).join(""),
     description: escape(desc.slice(0, 170)),
     keywords: escape([...new Set([...(post?.tags || []), ...(site.keywords || [])])].join(", ")),
     canonical: escape(site.url + url),
@@ -148,12 +153,16 @@ function page(url, title, body = "", type = "") {
       ? `<div class="intro"><h1>${escape(site.title)}</h1><div id="motto">${escape(site.mottos[0])}</div><div class="social">${site.social.map(([icon, href, label], i) => `<a href="${escape(href)}" title="${escape(label)}" aria-label="${escape(label)}"><i data-i="${icon}"></i>${i ? "" : escape(label)}</a>`).join("")}</div></div><a href="#feed" class="down" aria-label="浏览文章"><i data-i="ChevronDown"></i></a>`
       : `<div class="page-head"><a href="/">${escape(site.title)}</a><h1>${escape(title)}</h1></div>`,
     main: home
-      ? `<main id="feed"><aside id="left"></aside><section id="center" aria-label="博客文章"><div class="panel filters" id="filters"></div><div id="posts">${staticCards}</div><div id="pager">${pagination}</div></section><aside id="right"></aside></main>`
-      : `<main id="feed" class="reading"><aside id="left" hidden></aside><div id="center">${body}</div><aside id="right" hidden></aside><aside id="rail"></aside></main>`,
+      ? `<main id="feed"><aside id="left">${ui.profile()}</aside><section id="center" aria-label="博客文章"><div class="panel filters" id="filters">${ui.filters()}</div><div id="posts">${staticCards}</div><div id="pager">${pagination}</div></section><aside id="right"><section class="panel clock pending-clock" aria-hidden="true"></section></aside></main>`
+      : post
+        ? `<main id="feed" class="reading with-sidebars"><aside id="left">${ui.profile()}</aside><div id="center"><aside id="rail"></aside>${body}</div><aside id="right"><section class="panel clock pending-clock" aria-hidden="true"></section></aside></main>`
+        : `<main id="feed" class="reading"><aside id="left" hidden></aside><div id="center">${body}</div><aside id="right" hidden></aside><aside id="rail"></aside></main>`,
   };
   write(
     url,
-    layout.replace(/\{\{(\w+)\}\}/g, (_, k) => parts[k]),
+    layout
+      .replace(/\{\{(\w+)\}\}/g, (_, k) => parts[k])
+      .replace(/<i data-i="(\w+)"><\/i>/g, (_, key) => ui.I(key)),
   );
   pages.push(url);
 }

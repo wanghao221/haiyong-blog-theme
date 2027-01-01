@@ -32,3 +32,32 @@ test("static links and SEO tags are present before scripts run", () => {
     for (const name of ["description", "keywords"]) assert.ok(html.includes('name="' + name + '" content="'));
   }
 });
+
+test("initial HTML contains the navigation, profile, filters and article covers", () => {
+  const home = read("index.html");
+  for (const marker of [
+    'class="menu"',
+    'class="panel profile"',
+    'data-act="tag:"',
+    'class="cover"',
+    'fetchpriority="high"',
+    'class="footer-sites"',
+  ])
+    assert.ok(home.includes(marker), marker);
+  assert.ok(!home.includes(">undefined<"));
+  assert.ok(!home.includes("<i data-i="));
+  for (const post of posts) {
+    const html = read(post.url);
+    assert.ok(html.includes('class="reading with-sidebars"'));
+    assert.ok(html.includes('<div id="center"><aside id="rail">'));
+    assert.ok(html.includes('class="footer-sites"'));
+  }
+});
+test("interactive filtering uses the same escaped HTML as static cards", async () => {
+  await import("../theme/render.js");
+  const data = JSON.parse(read("data.js").slice("window.hai=".length));
+  const ui = globalThis.haiRender(data);
+  assert.ok(read("index.html").includes(ui.cards(posts.slice(0, site.pageSize))));
+  assert.ok(ui.filters().includes('data-act="tag:"'));
+  assert.ok(!ui.cards([{ ...posts[0], title: "<script>" }]).includes("<script>"));
+});

@@ -23,7 +23,6 @@ function statsPanel() {
   return card(
     "站点统计",
     fact("BookText", "文章", num(posts.length)) +
-      fact("Folder", "分类", previewMeta.categories) +
       fact("Tags", "标签", tags.length) +
       fact("Pencil", "总字数", previewMeta.words) +
       fact("CalendarClock", "运行时长", '<span id="days"></span><small> 天</small>') +
@@ -49,7 +48,7 @@ function infoPanel() {
   return card(
     "站点信息",
     fact("CodeXml", "站点架构", "静态博客") +
-      fact("Leaf", "博客主题", "Haiyong") +
+      fact("Leaf", "博客主题", '<a href="https://github.com/wanghao221/haiyong-blog-theme">Haiyong</a>') +
       '<div class="tiles build" id="buildInfo">' +
       tile("Palette", "界面主题", '<span id="skinName">原生</span>') +
       tile("Box", "构建工具", "Node.js") +
@@ -63,9 +62,9 @@ function infoPanel() {
     "Laptop",
   );
 }
-function initPostCalendar() {
+function initPostCalendar(initial) {
   const box = $("#post-calendar");
-  box.setAttribute("aria-label", "文章日历");
+  box.setAttribute("aria-label", "动态日历");
   box.insertAdjacentHTML(
     "beforeend",
     `
@@ -76,7 +75,7 @@ function initPostCalendar() {
   </div>
   <div class="month-week">${Array.from("日一二三四五六", (d) => "<span>" + d + "</span>").join("")}</div>
   <div class="month-days"></div>
-  <div class="month-heat" role="group" aria-label="全年发文分布"></div>
+  <div class="month-heat" role="group" aria-label="全年动态分布"></div>
   <div class="month-posts" aria-live="polite"></div>`,
   );
   const title = box.querySelector(".month-title"),
@@ -84,14 +83,21 @@ function initPostCalendar() {
   const heat = box.querySelector(".month-heat"),
     list = box.querySelector(".month-posts");
   const byMonth = new Map();
-  for (const post of [...posts].sort((a, b) => b.date.localeCompare(a.date))) {
-    const key = post.date.slice(0, 7);
-    if (!byMonth.has(key)) byMonth.set(key, []);
-    byMonth.get(key).push(post);
+  function update(rows) {
+    byMonth.clear();
+    for (const row of rows) {
+      const key = row.date.slice(0, 7);
+      if (!byMonth.has(key)) byMonth.set(key, []);
+      byMonth.get(key).push(row);
+    }
+    const scroll = list.scrollTop;
+    render();
+    list.scrollTop = scroll;
   }
-  const latest = posts.length ? byMonth.keys().next().value : day(new Date()).slice(0, 7);
-  let month = new Date(latest + "-01T00:00:00"),
-    selected = "";
+  const firstOfMonth = () => new Date(new Date().setDate(1));
+  let month = firstOfMonth(),
+    selected = "",
+    lastDay = day(new Date());
   function showPosts() {
     const entries = byMonth.get(day(month).slice(0, 7)) || [];
     const visible = selected ? entries.filter((p) => p.date === selected) : entries;
@@ -103,7 +109,15 @@ function initPostCalendar() {
             esc(p.url) +
             '" title="' +
             esc(p.title) +
-            '"><span>' +
+            '"' +
+            (p.kind === "blog" ? "" : ' target="_blank" rel="noopener noreferrer"') +
+            ">" +
+            '<b class="activity-' +
+            p.kind +
+            '">' +
+            (p.kind === "3d" ? "3D" : activityLabels[p.kind]) +
+            "</b>" +
+            "<span>" +
             esc(p.title) +
             '</span><time datetime="' +
             p.date +
@@ -113,28 +127,31 @@ function initPostCalendar() {
             Number(p.date.slice(8)) +
             "</time></a>",
         )
-        .join("") || "<small>本月暂无文章</small>";
+        .join("") || "<small>本月暂无动态</small>";
     list.scrollTop = 0;
     for (const b of grid.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.date === selected));
   }
   function render() {
-    selected = "";
     const y = month.getFullYear(),
       m = month.getMonth(),
       key = day(month).slice(0, 7),
       today = day(new Date());
     const entries = byMonth.get(key) || [];
+    if (!entries.some((p) => p.date === selected)) selected = "";
     title.textContent = y + "年" + (m + 1) + "月";
     const days = new Date(y, m + 1, 0).getDate();
     grid.innerHTML = Array.from({ length: days }, (_, i) => {
       const date = key + "-" + pad(i + 1),
-        count = entries.filter((p) => p.date === date).length;
-      const label = date + " · " + count + " 篇文章";
+        rows = entries.filter((p) => p.date === date);
+      const kinds = [...new Set(rows.map((p) => p.kind))];
+      const label =
+        date + " · " + rows.length + " 条动态 · " + kinds.map((k) => activityLabels[k]).join("、");
+      const dots = kinds.map((k) => '<i class="activity-' + k + '"></i>').join("");
       const attrs =
         (i === 0 ? ' style="grid-column-start:' + (month.getDay() + 1) + '"' : "") +
         (date === today ? ' aria-current="date"' : "");
-      return count
+      return rows.length
         ? '<button data-date="' +
             date +
             '" aria-label="' +
@@ -145,14 +162,16 @@ function initPostCalendar() {
             attrs +
             ">" +
             (i + 1) +
-            "</button>"
+            '<span class="day-dots" aria-hidden="true">' +
+            dots +
+            "</span></button>"
         : "<span" + attrs + ">" + (i + 1) + "</span>";
     }).join("");
     heat.innerHTML = Array.from({ length: 12 }, (_, i) => {
       const articles = byMonth.get(y + "-" + pad(i + 1)) || [];
       const counts = [0, 0, 0, 0];
       for (const p of articles) counts[Math.min(3, Math.floor((Number(p.date.slice(8)) - 1) / 7))]++;
-      const label = i + 1 + "月 · " + articles.length + " 篇文章";
+      const label = i + 1 + "月 · " + articles.length + " 条动态";
       const cells = counts
         .map((n, j) => {
           const end = j === 3 ? new Date(y, i + 1, 0).getDate() : (j + 1) * 7;
@@ -165,7 +184,7 @@ function initPostCalendar() {
             end +
             "日 · " +
             n +
-            ' 篇" style="--level:' +
+            ' 条动态" style="--level:' +
             Math.min(n, 4) +
             '"></i>'
           );
@@ -196,13 +215,24 @@ function initPostCalendar() {
       showPosts();
       return;
     }
-    if (b === title) month = new Date(new Date().setDate(1));
+    selected = "";
+    if (b === title) month = firstOfMonth();
     else if (b.dataset.step) month.setMonth(month.getMonth() + Number(b.dataset.step));
     else month.setMonth(Number(b.dataset.month));
     render();
     if (b.dataset.month !== undefined) heat.children[month.getMonth()].focus({ preventScroll: true });
   });
-  render();
+  function syncDay() {
+    const today = day(new Date());
+    if (today === lastDay) return;
+    if (day(month).slice(0, 7) === lastDay.slice(0, 7)) month = firstOfMonth();
+    lastDay = today;
+    render();
+  }
+  setInterval(syncDay, 60000);
+  document.addEventListener("visibilitychange", syncDay);
+  update(initial);
+  return update;
 }
 function initFooter() {
   new IntersectionObserver(
@@ -217,33 +247,6 @@ function initFooter() {
     $("#foldBuild span").textContent = fold ? "展开构建信息" : "收起构建信息";
   };
   $("#visits").textContent = "共 " + posts.length + " 篇文章 · " + tags.length + " 个标签";
-  const waves = Array.from(
-    { length: 6 },
-    (_, i) =>
-      '<path d="M-12 ' +
-      (123 + i * 7) +
-      " C120 " +
-      (134 + i * 13) +
-      " 75 " +
-      (223 + i * 7) +
-      " 230 " +
-      (164 + 7 * i) +
-      " S431 " +
-      (230 + i * 6) +
-      " 553 " +
-      (154 + i * 7) +
-      " S690 " +
-      (132 + i * 5) +
-      " 756 " +
-      (81 + i * 7) +
-      '"/>',
-  ).join("");
-  $(".sky").insertAdjacentHTML(
-    "beforeend",
-    '<svg viewBox="0 0 736 216" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width=".65">' +
-      waves +
-      "</svg>",
-  );
 }
 function updateUptime() {
   const t = Math.max(0, Math.floor((Date.now() - start) / 1000)),
@@ -285,50 +288,113 @@ function initOptionalWidgets() {
           tiny("累计访客", data.site_uv, "Users") +
           tiny("总访问量", data.site_pv, "ChartNoAxesCombined");
         $("#visits").innerHTML = ["今日访客", "今日访问", "总访客", "总访问"]
-          .map((label, i) => "<span>" + label + "：<b>" + num(values[i]) + "</b></span>")
+          .map((label, i) => "<span><small>" + label + "</small><b>" + num(values[i]) + "</b></span>")
           .join("");
       })
       .catch(() => console.warn("未能加载访问统计"));
-  if (!innerPage && site.commentsPath)
+  if (showSidebars && site.commentsPath)
     load(site.commentsPath)
       .then(({ items }) => {
-        const rows = items
-          .filter((r) => posts.some((p) => p.url === r.path) && typeof r.content === "string")
-          .slice(0, 5);
+        const titles = new Map(posts.map((p) => [p.url, p.title]));
+        const rows = items.filter((r) => r && titles.has(r.path) && typeof r.content === "string");
         if (!rows.length) return;
+        const nickname = (r) => String(r.nick || "").trim() || "匿名";
+        const localLink = (url) => typeof url === "string" && /^\/(?!\/)[^\s\\]*$/.test(url);
+        function portrait(r) {
+          const letter = Array.from(nickname(r))[0].toUpperCase();
+          const badge =
+            '<span class="portrait portrait-initial" style="--avatar-hue:' +
+            ((letter.codePointAt(0) * 137) % 360) +
+            '" aria-hidden="true">' +
+            esc(letter) +
+            "</span>";
+          const img = localLink(r.avatar)
+            ? '<img class="portrait" width="40" height="40" alt="" loading="lazy" src="' +
+              esc(r.avatar) +
+              '">'
+            : "";
+          return img + badge;
+        }
         const html = rows
-          .map((r) => {
-            const name = String(r.nick || "匿名").trim() || "匿名";
-            const letter = Array.from(name)[0].toUpperCase();
-            const badge =
-              '<span class="portrait portrait-initial" style="--avatar-hue:' +
-              ((letter.codePointAt(0) * 137) % 360) +
-              '" aria-hidden="true">' +
-              esc(letter) +
-              "</span>";
-            const img =
-              typeof r.avatar === "string" && /^\/(?![\/\\])/.test(r.avatar)
-                ? '<img class="portrait" alt="" loading="lazy" src="' + esc(r.avatar) + '">'
-                : "";
-            return link(
-              r.path,
-              img +
-                badge +
+          .slice(0, 5)
+          .map((r) =>
+            link(
+              r.path + "#post-comment",
+              portrait(r) +
                 "<div><strong>" +
-                esc(name) +
+                esc(nickname(r)) +
                 "</strong><small><span>评论于 " +
-                esc(posts.find((p) => p.url === r.path).title) +
+                esc(titles.get(r.path)) +
                 "</span></small><p>" +
                 esc(r.content) +
                 "</p></div>",
-            );
-          })
+            ),
+          )
           .join("");
+        const here = rows.filter((r) => r.path === location.pathname);
+        if (here.length && $(".with-sidebars")) {
+          const index = new Map(here.filter((r) => r.id != null).map((r) => [String(r.id), r]));
+          const parent = (r) => (r.parentId == null ? null : index.get(String(r.parentId)));
+          const groups = new Map();
+          // Flatten descendants under the original root. Ignore broken or cyclic chains.
+          for (const r of here) {
+            const seen = new Set();
+            let root = r;
+            while (parent(root)) {
+              if (seen.has(root)) {
+                root = r;
+                break;
+              }
+              seen.add(root);
+              root = parent(root);
+            }
+            if (!groups.has(root)) groups.set(root, []);
+            if (root !== r) groups.get(root).push(r);
+          }
+          function reply(r, nested = false) {
+            const to = nested ? "<span>回复 " + esc(nickname(parent(r))) + "：</span>" : "";
+            const action = localLink(r.replyUrl)
+              ? '<a class="soft reply-link" href="' + esc(r.replyUrl) + '">回复</a>'
+              : "";
+            return (
+              '<div class="reply">' +
+              portrait(r) +
+              "<div>" +
+              action +
+              "<strong>" +
+              esc(nickname(r)) +
+              "</strong><p>" +
+              to +
+              esc(r.content) +
+              "</p></div></div>"
+            );
+          }
+          const threads = Array.from(
+            groups,
+            ([root, children]) =>
+              reply(root) +
+              '<div class="replies">' +
+              children
+                .reverse()
+                .map((r) => reply(r, true))
+                .join("") +
+              "</div>",
+          ).join("");
+          $("#center").insertAdjacentHTML(
+            "beforeend",
+            '<section class="panel talk" id="post-comment"><h2>评论 <small>' +
+              here.length +
+              "</small></h2>" +
+              threads +
+              "</section>",
+          );
+          if (location.hash === "#post-comment") $("#post-comment").scrollIntoView();
+        }
         $("#info").insertAdjacentHTML(
           "beforebegin",
           card("最新评论", html + link("/archives/", "更多文章", "BookOpen"), "comments", "Sparkles"),
         );
-        for (const img of $$("#comments img.portrait")) {
+        for (const img of $$("#comments img.portrait, .reply img.portrait")) {
           img.addEventListener("error", () => img.remove(), { once: true });
           if (img.complete && !img.naturalWidth) img.remove();
         }
